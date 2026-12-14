@@ -19,6 +19,11 @@ jobs:
         with:
           go-version-file: go.mod
 
+      - name: Test and vet
+        run: |
+          go test ./...
+          go vet ./...
+
       - name: Build release binaries
         env:
           VERSION: ${{ github.ref_name }}

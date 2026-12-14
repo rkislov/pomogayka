@@ -34,6 +34,7 @@
   </div>
 </section>
 
+{{if .User.Role.IsStaff}}<section class="card"><h2>Телефоны клиента</h2>{{range .Phones}}<button type="button" class="btn btn-secondary" data-dial="{{.Phone}}" data-client-id="{{.UserID}}" data-ticket-id="{{$.Ticket.ID}}">☎ {{.Phone}}</button>{{else}}<p class="muted">Номера не указаны</p>{{end}}<h2>Звонки по заявке</h2>{{template "partials/calls.html" .}}</section>{{end}}
 <section class="card">
   <div class="section-label">Текст обращения</div>
   <div class="ticket-description">{{nl2br .Ticket.Description}}</div>

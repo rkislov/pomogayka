@@ -2,7 +2,8 @@ import {
   UserAgent,
   Registerer,
   SessionState,
-  Web,
+  Inviter,
+  RegistererState,
 } from "https://cdn.jsdelivr.net/npm/sip.js@0.21.2/+esm";
 
 const el = {
@@ -44,7 +45,7 @@ function extractPhone(uri) {
   return raw.trim();
 }
 
-async function screenPop(phone, callerName) {
+async function screenPop(phone, callerName, callID) {
   const body = new URLSearchParams();
   if (phone) body.set("phone", phone);
   if (callerName) body.set("caller_name", callerName);
@@ -55,25 +56,39 @@ async function screenPop(phone, callerName) {
   });
   if (!res.ok) return;
   const data = await res.json();
-  if (data.redirect) window.location.href = data.redirect;
+  if (data.redirect) {
+    const url = new URL(data.redirect, location.origin);
+    if (callID) url.searchParams.set("call_id", callID);
+    const dialog = document.createElement("dialog");
+    dialog.className = "call-card-dialog";
+    const close = document.createElement("button"); close.textContent = "Свернуть карточку"; close.className = "btn btn-secondary";
+    close.onclick = () => dialog.close();
+    const frame = document.createElement("iframe"); frame.src = url.pathname + url.search; frame.title = "Карточка звонка";
+    dialog.append(close, frame); document.body.append(dialog); dialog.showModal();
+  }
 }
 
-function setupSession(session) {
+async function setupSession(session, direction = "inbound", context = {}) {
+  const logPromise = callAPI("/api/calls", {direction, phone: context.phone || extractPhone(session.remoteIdentity?.uri?.toString()), client_id: context.clientID || "", ticket_id: context.ticketID || ""});
+  session.callLogPromise = logPromise;
+  let updateChain = logPromise;
+  const updateLog = status => { updateChain = updateChain.then(log => callAPI(`/api/calls/${log.ID}/status`, {status}).then(() => log)); updateChain.catch(e => setStatus("Журнал: " + e.message,"err")); };
   currentSession = session;
   screenPopOpened = false;
   const remote = session.remoteIdentity;
-  const phone = extractPhone(remote?.uri?.toString?.() || remote?.friendlyName || "");
+  const phone = context.phone || extractPhone(remote?.uri?.toString?.() || remote?.friendlyName || "");
   const name = remote?.displayName || "";
   el.caller().textContent = name ? `${name} · ${phone || "без номера"}` : phone || "Входящий звонок";
   el.call().hidden = false;
-  el.answer().hidden = false;
-  el.reject().hidden = false;
-  el.hangup().hidden = true;
-  setStatus("Входящий звонок", "ring");
+  el.answer().hidden = direction !== "inbound";
+  el.reject().hidden = direction !== "inbound";
+  el.hangup().hidden = direction === "inbound";
+  setStatus(direction === "inbound" ? "Входящий звонок" : "Исходящий вызов", "ring");
 
   session.stateChange.addListener((state) => {
     switch (state) {
       case SessionState.Established:
+        updateLog("answered");
         el.answer().hidden = true;
         el.reject().hidden = true;
         el.hangup().hidden = false;
@@ -90,10 +105,11 @@ function setupSession(session) {
         } catch (_) {}
         if (!screenPopOpened) {
           screenPopOpened = true;
-          screenPop(phone, name);
+          if (direction === "inbound") logPromise.then(log => screenPop(phone, name, log.ID)).catch(console.error);
         }
         break;
       case SessionState.Terminated:
+        updateLog(session.callResult || (screenPopOpened ? "completed" : direction === "inbound" ? "missed" : "failed"));
         el.call().hidden = true;
         currentSession = null;
         setStatus(registerer ? "На линии" : "SIP выкл.", registerer ? "ok" : "off");
@@ -102,6 +118,7 @@ function setupSession(session) {
         break;
     }
   });
+  await logPromise;
 }
 
 async function connect() {
@@ -157,17 +174,19 @@ async function connect() {
       peerConnectionConfiguration: { iceServers },
     },
     delegate: {
-      onInvite: (invitation) => setupSession(invitation),
+      onInvite: (invitation) => {if (currentSession) {invitation.reject({statusCode:486});return;} setupSession(invitation).catch(error => {setStatus(error.message,"err");currentSession=null;el.call().hidden=true;invitation.reject();});},
     },
   });
 
   setStatus("Подключение…", "wait");
   await userAgent.start();
   registerer = new Registerer(userAgent);
+  registerer.stateChange.addListener(state => {
+    const registered = state === RegistererState.Registered;
+    setStatus(registered ? "На линии" : "Линия не зарегистрирована", registered ? "ok" : "off");
+    el.connect().hidden = registered; el.disconnect().hidden = !registered;
+  });
   await registerer.register();
-  setStatus("На линии", "ok");
-  el.connect().hidden = true;
-  el.disconnect().hidden = false;
 }
 
 async function disconnect(silent) {
@@ -202,6 +221,7 @@ async function answer() {
 
 async function reject() {
   if (!currentSession) return;
+  currentSession.callResult = "rejected";
   try { await currentSession.reject(); } catch (_) {}
   currentSession = null;
   el.call().hidden = true;
@@ -212,11 +232,12 @@ async function hangup() {
   if (!currentSession) return;
   try {
     if (currentSession.state === SessionState.Established) await currentSession.bye();
-    else await currentSession.reject();
+    else {currentSession.callResult = "cancelled"; if (currentSession instanceof Inviter) await currentSession.cancel(); else await currentSession.reject();}
   } catch (_) {}
 }
 
 async function init() {
+  if (window.self !== window.top) return;
   const root = el.root();
   if (!root) return;
   const res = await fetch("/api/softphone/config");
@@ -243,5 +264,29 @@ async function init() {
   }
 }
 
-void Web;
+async function callAPI(path, data) {
+  const res = await fetch(path, {method:"POST", headers:{"Content-Type":"application/x-www-form-urlencoded"}, body:new URLSearchParams(data)});
+  const result = await res.json(); if (!res.ok) throw new Error(result.error || "Ошибка запроса"); return result;
+}
+
+document.addEventListener("click", async event => {
+  const button = event.target.closest("[data-dial]"); if (!button) return;
+  event.preventDefault();
+  if (!registerer || registerer.state !== RegistererState.Registered) {alert("Сначала зарегистрируйтесь на SIP-линии");return;}
+  if (currentSession) {alert("Сначала завершите текущий звонок");return;}
+  const phone = button.dataset.dial.replace(/[^+0-9*#]/g, "");
+  const uri = UserAgent.makeURI(`sip:${encodeURIComponent(phone)}@${cfg.sip_domain}`);
+  if (!uri) return;
+  const session = new Inviter(userAgent, uri, {sessionDescriptionHandlerOptions:{constraints:{audio:true,video:false}}});
+  try {
+    await setupSession(session, "outbound", {phone, clientID:button.dataset.clientId, ticketID:button.dataset.ticketId});
+    await session.invite();
+  } catch (error) {
+    session.callResult="failed";
+    if (session.callLogPromise) session.callLogPromise.then(log => callAPI(`/api/calls/${log.ID}/status`, {status:"failed"})).catch(console.error);
+    currentSession=null;el.call().hidden=true;setStatus(error.message,"err");
+  }
+});
+window.addEventListener("beforeunload", event => {if(currentSession){event.preventDefault();event.returnValue="";}});
+
 init().catch(console.error);

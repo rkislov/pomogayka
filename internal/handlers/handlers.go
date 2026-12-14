@@ -234,7 +234,7 @@ func (a *App) TicketNewForm(w http.ResponseWriter, r *http.Request) {
 	a.Render.Render(w, r, "pages/ticket_new.html", pageData{
 		"Title": "Новая заявка", "Queues": queues, "Error": "", "Clients": clients,
 		"FormTitle": title, "FormDescription": desc, "Phone": phone,
-		"RequesterID": requesterID, "RequesterName": requesterName, "FromCall": fromCall,
+		"RequesterID": requesterID, "RequesterName": requesterName, "FromCall": fromCall, "CallID": r.URL.Query().Get("call_id"),
 	})
 }
 
@@ -272,14 +272,27 @@ func (a *App) TicketCreate(w http.ResponseWriter, r *http.Request) {
 		a.Render.Render(w, r, "pages/ticket_new.html", pageData{
 			"Title": "Новая заявка", "Queues": queues, "Clients": clients, "Error": "Заполните тему и описание (минимум 3 символа)",
 			"FormTitle": title, "FormDescription": description, "Priority": priority, "QueueID": queueID,
-			"Phone": phone, "RequesterID": requesterID,
+			"Phone": phone, "RequesterID": requesterID, "CallID": r.FormValue("call_id"),
 		})
 		return
+	}
+	callID := r.FormValue("call_id")
+	if callID != "" {
+		if err := a.Store.ValidateCallTicketAuthor(user, callID, authorID); err != nil {
+			http.Error(w, "Звонок недоступен или принадлежит другому клиенту", 400)
+			return
+		}
 	}
 	t, err := a.Store.CreateTicket(user.TenantID, title, description, priority, authorID, qid)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
+	}
+	if callID != "" {
+		if err := a.Store.LinkCallTicket(user, callID, t.ID); err != nil {
+			http.Error(w, err.Error(), 400)
+			return
+		}
 	}
 	if user.Role.IsStaff() && authorID != user.ID {
 		_ = a.Store.AssignTicket(t.ID, user.ID)
@@ -308,8 +321,10 @@ func (a *App) TicketView(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	comments, _ := a.Store.ListComments(id, user.Role.IsStaff())
+	calls, _ := a.Store.ListCalls(user, "", id)
+	phones, _ := a.Store.ListUserPhones(ticket.AuthorID)
 	a.Render.Render(w, r, "pages/ticket_view.html", pageData{
-		"Title": "Заявка #" + ticket.Number, "Ticket": ticket, "Comments": comments, "Agents": agents,
+		"Title": "Заявка #" + ticket.Number, "Ticket": ticket, "Comments": comments, "Agents": agents, "Calls": calls, "Phones": phones,
 	})
 }
 
@@ -718,4 +733,3 @@ func (a *App) AdminMailboxTest(w http.ResponseWriter, r *http.Request) {
 	}
 	http.Redirect(w, r, "/admin#mail", http.StatusSeeOther)
 }
-

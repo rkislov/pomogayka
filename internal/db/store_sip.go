@@ -204,6 +204,7 @@ WHERE p.tenant_id = ? AND u.is_active = 1`, tenantID)
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
+	rows.Close()
 	if exactID != "" {
 		return s.GetUserByID(exactID)
 	}

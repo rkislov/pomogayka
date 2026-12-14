@@ -9,24 +9,27 @@ import (
 )
 
 type Config struct {
-	AppName            string
-	Addr               string
-	DatabaseURL        string
-	SessionSecret      string
-	AdminEmail         string
-	AdminPassword      string
-	AdminFullName      string
-	SecureCookies      bool
-	SessionHours       int
-	TelegramBotToken   string
-	TelegramBotEnabled bool
-	JabberJID          string
-	JabberPassword     string
-	JabberHost         string
-	JabberNoTLS        bool
-	JabberStartTLS     bool
-	JabberInsecureTLS  bool
-	JabberEnabled      bool
+	MattermostURL        string
+	MattermostToken      string
+	MattermostTenantSlug string
+	AppName              string
+	Addr                 string
+	DatabaseURL          string
+	SessionSecret        string
+	AdminEmail           string
+	AdminPassword        string
+	AdminFullName        string
+	SecureCookies        bool
+	SessionHours         int
+	TelegramBotToken     string
+	TelegramBotEnabled   bool
+	JabberJID            string
+	JabberPassword       string
+	JabberHost           string
+	JabberNoTLS          bool
+	JabberStartTLS       bool
+	JabberInsecureTLS    bool
+	JabberEnabled        bool
 }
 
 func Load() Config {
@@ -38,24 +41,27 @@ func Load() Config {
 	jabberConfigured := jabberJID != "" && jabberPassword != ""
 
 	return Config{
-		AppName:            env("APP_NAME", "Помогайка"),
-		Addr:               env("ADDR", ":8080"),
-		DatabaseURL:        env("DATABASE_URL", "file:data/pomogayka.db?_pragma=busy_timeout(5000)&_pragma=foreign_keys(ON)"),
-		SessionSecret:      env("SESSION_SECRET", "change-me-in-production"),
-		AdminEmail:         env("ADMIN_EMAIL", "admin@example.com"),
-		AdminPassword:      env("ADMIN_PASSWORD", "admin12345"),
-		AdminFullName:      env("ADMIN_FULL_NAME", "Администратор"),
-		SecureCookies:      envBool("SECURE_COOKIES", false),
-		SessionHours:       envInt("SESSION_HOURS", 168),
-		TelegramBotToken:   token,
-		TelegramBotEnabled: envBool("TELEGRAM_BOT_ENABLED", token != ""),
-		JabberJID:          jabberJID,
-		JabberPassword:     jabberPassword,
-		JabberHost:         env("JABBER_HOST", ""),
-		JabberNoTLS:        envBool("JABBER_NO_TLS", false),
-		JabberStartTLS:     envBool("JABBER_START_TLS", true),
-		JabberInsecureTLS:  envBool("JABBER_INSECURE_TLS", false),
-		JabberEnabled:      envBool("JABBER_ENABLED", jabberConfigured),
+		MattermostURL:        env("MATTERMOST_URL", ""),
+		MattermostToken:      env("MATTERMOST_BOT_TOKEN", ""),
+		MattermostTenantSlug: env("MATTERMOST_TENANT_SLUG", "default"),
+		AppName:              env("APP_NAME", "Помогайка"),
+		Addr:                 env("ADDR", ":8080"),
+		DatabaseURL:          env("DATABASE_URL", "file:data/pomogayka.db?_pragma=busy_timeout(5000)&_pragma=foreign_keys(ON)"),
+		SessionSecret:        env("SESSION_SECRET", "change-me-in-production"),
+		AdminEmail:           env("ADMIN_EMAIL", "admin@example.com"),
+		AdminPassword:        env("ADMIN_PASSWORD", "admin12345"),
+		AdminFullName:        env("ADMIN_FULL_NAME", "Администратор"),
+		SecureCookies:        envBool("SECURE_COOKIES", false),
+		SessionHours:         envInt("SESSION_HOURS", 168),
+		TelegramBotToken:     token,
+		TelegramBotEnabled:   envBool("TELEGRAM_BOT_ENABLED", token != ""),
+		JabberJID:            jabberJID,
+		JabberPassword:       jabberPassword,
+		JabberHost:           env("JABBER_HOST", ""),
+		JabberNoTLS:          envBool("JABBER_NO_TLS", false),
+		JabberStartTLS:       envBool("JABBER_START_TLS", true),
+		JabberInsecureTLS:    envBool("JABBER_INSECURE_TLS", false),
+		JabberEnabled:        envBool("JABBER_ENABLED", jabberConfigured),
 	}
 }
 

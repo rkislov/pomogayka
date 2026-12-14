@@ -11,6 +11,7 @@
   {{if .Error}}<div class="alert alert-error">{{.Error}}</div>{{end}}
   {{if .FromCall}}<div class="alert alert-ok">Входящий звонок{{if .Phone}}: {{.Phone}}{{end}}{{if .RequesterName}} · {{.RequesterName}}{{end}}</div>{{end}}
   <form method="post" action="/tickets" class="stack" id="ticket-form">
+    <input type="hidden" name="call_id" value="{{.CallID}}">
     {{if .Phone}}<input type="hidden" name="phone" value="{{.Phone}}">{{end}}
     {{if or (eq .User.Role "agent") (eq .User.Role "manager") (eq .User.Role "admin")}}
     <label>Заявитель

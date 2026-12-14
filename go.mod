@@ -8,6 +8,7 @@ require (
 	github.com/go-ldap/ldap/v3 v3.4.12
 	github.com/go-telegram-bot-api/telegram-bot-api/v5 v5.5.1
 	github.com/google/uuid v1.6.0
+	github.com/gorilla/websocket v1.5.3
 	github.com/jackc/pgx/v5 v5.7.6
 	github.com/joho/godotenv v1.5.1
 	github.com/xmppo/go-xmpp v0.3.7

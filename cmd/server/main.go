@@ -107,6 +107,14 @@ func main() {
 		log.Printf("Jabber bot disabled (set JABBER_JID and JABBER_PASSWORD to enable)")
 	}
 
+	if cfg.MattermostToken != "" {
+		mm, err := bot.NewMattermost(cfg.MattermostURL, cfg.MattermostToken, cfg.MattermostTenantSlug, store)
+		if err != nil {
+			log.Fatalf("mattermost: %v", err)
+		}
+		notifiers.Add(mm)
+		go mm.Start()
+	}
 	app.Notifier = notifiers
 
 	r := chi.NewRouter()
@@ -131,6 +139,8 @@ func main() {
 	r.Group(func(private chi.Router) {
 		private.Use(appmw.RequireAuth)
 		private.Get("/dashboard", app.Dashboard)
+		private.Get("/mattermost", app.Mattermost)
+		private.Post("/mattermost", app.Mattermost)
 		private.Get("/tickets", app.TicketsList)
 		private.Get("/tickets/new", app.TicketNewForm)
 		private.Post("/tickets", app.TicketCreate)
@@ -142,6 +152,10 @@ func main() {
 			staff.Use(appmw.RequireStaff)
 			staff.Post("/tickets/{id}/take", app.TicketTake)
 			staff.Post("/tickets/{id}/await", app.TicketAwait)
+			staff.Get("/calls", app.Calls)
+			staff.Post("/api/calls", app.APICallCreate)
+			staff.Post("/api/calls/{id}/status", app.APICallUpdate)
+			staff.Post("/calls/{id}/ticket", app.APICallLink)
 			staff.Get("/clients", app.Clients)
 			staff.Post("/clients/{id}/phones", app.ClientPhoneAdd)
 			staff.Post("/clients/phones/{phoneID}/delete", app.ClientPhoneDelete)

@@ -46,6 +46,7 @@ func (a *App) AdminSIPSave(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *App) APISoftphoneConfig(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
 	user := middleware.UserFromContext(r.Context())
 	if user == nil || !user.Role.IsStaff() {
 		writeJSON(w, http.StatusForbidden, map[string]any{"error": "forbidden"})

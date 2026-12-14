@@ -14,13 +14,14 @@
   <div class="card-head">
     <div>
       <h2 style="font-size:1.1rem">{{.User.FullName}}</h2>
+      <a href="/calls?client_id={{.User.ID}}">История звонков</a>
       <div class="muted">{{.User.Email}}{{if eq .User.Source "ldap"}} · LDAP{{end}}</div>
     </div>
   </div>
   <ul class="list">
     {{range .Phones}}
     <li>
-      <strong>{{.Phone}}</strong>
+      <button type="button" class="btn btn-secondary btn-sm" data-dial="{{.Phone}}" data-client-id="{{.UserID}}">☎ {{.Phone}}</button>
       {{if .Label}} — {{.Label}}{{end}}
       {{if .IsPrimary}} · основной{{end}}
       · {{if eq .Source "ldap"}}LDAP{{else}}вручную{{end}}

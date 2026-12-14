@@ -19,8 +19,10 @@
       <a class="brand" href="/dashboard">{{.AppName}}</a>
       <nav class="nav">
         <a href="/dashboard" class="{{if eq .Path "/dashboard"}}active{{end}}">Дашборд</a>
+        <a href="/mattermost">Mattermost</a>
         <a href="/tickets" class="{{if hasPrefix .Path "/tickets"}}active{{end}}">Заявки</a>
         {{if or (eq .User.Role "agent") (eq .User.Role "manager") (eq .User.Role "admin")}}
+        <a href="/calls">Звонки</a>
         <a href="/clients" class="{{if hasPrefix .Path "/clients"}}active{{end}}">Клиенты</a>
         {{end}}
         {{if or (eq .User.Role "manager") (eq .User.Role "admin")}}

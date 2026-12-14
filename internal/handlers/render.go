@@ -21,6 +21,13 @@ type Renderer struct {
 
 func NewRenderer(fsys fs.FS, appName string) (*Renderer, error) {
 	funcMap := template.FuncMap{
+		"callTime": func(value string) string {
+			t, err := time.Parse(time.RFC3339, value)
+			if err != nil {
+				return value
+			}
+			return t.UTC().Format("02.01.2006 15:04")
+		},
 		"formatTime": func(t time.Time) string {
 			if t.IsZero() {
 				return "—"
